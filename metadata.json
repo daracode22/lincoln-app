@@ -1,0 +1,7 @@
+{
+  "name": "Proveeduría de alimentos Lincoln",
+  "description": "PWA para vendedores de calle: consulta de catálogo, gestión de clientes y generación de pedidos con sincronización a Google Sheets.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

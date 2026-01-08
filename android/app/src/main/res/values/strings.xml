@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Proveeduría Lincoln</string>
+    <string name="title_activity_main">Proveeduría Lincoln</string>
+    <string name="package_name">com.lincoln.proveeduria</string>
+    <string name="custom_url_scheme">com.lincoln.proveeduria</string>
+</resources>
