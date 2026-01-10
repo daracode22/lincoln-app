@@ -59,9 +59,13 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
       <div className="sticky top-20 z-40 -mx-4 px-4 bg-slate-50/95 backdrop-blur-md pb-2 pt-2 transition-all shadow-sm">
         <div className="flex flex-col gap-3">
 
+          <div className="px-1 mb-2 animate-in slide-in-from-left-4 fade-in duration-500">
+            <h2 className="text-3xl font-black text-slate-900 tracking-tight leading-none mb-1">Productos</h2>
+          </div>
+
           <div className="flex items-center gap-2">
             <div className="flex-1">
-              <SearchBar value={search} onChange={setSearch} placeholder="Buscar productos..." />
+              <SearchBar value={search} onChange={setSearch} placeholder="Buscar producto" />
             </div>
           </div>
 
@@ -81,18 +85,12 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
         </div>
       </div>
 
-      <div className="flex justify-between items-center mt-4 mb-2 px-1">
+
+
+      <div className="flex justify-between items-center mt-6 mb-2 px-1">
         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{filtered.length} productos</span>
-        {isAdmin && (
-          <button
-            onClick={onRefresh}
-            disabled={loading}
-            className={`text-[10px] font-black text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full uppercase flex items-center gap-1.5 active:scale-95 transition-all ${loading ? 'opacity-50' : ''}`}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
-            Sync
-          </button>
-        )}
+
+
       </div>
 
       <div className="flex flex-col gap-3">
@@ -102,7 +100,7 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
             <div key={`${product.codigo}-${index}`} className={`relative transition-all duration-300 flex flex-col p-3 rounded-2xl ${qty > 0 ? 'bg-white ring-2 ring-brand-500 shadow-xl shadow-brand-500/10 z-10 scale-[1.01]' : 'card-premium hover:scale-[1.005]'}`}>
 
               {/* Header: Marca & Code */}
-              <div className="flex justify-between items-center mb-1">
+              <div className="flex items-center gap-2 -mb-2">
                 <div className="bg-slate-100/80 backdrop-blur-sm text-slate-500 text-[8px] font-black px-1.5 py-0.5 rounded-lg uppercase tracking-wider border border-slate-200/50">
                   {product.marca}
                 </div>
@@ -115,7 +113,7 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
               <div className="flex gap-2 items-end">
                 <div className="flex-1 min-w-0">
                   {/* Tighter title, less bottom margin */}
-                  <h3 className="font-bold text-slate-800 text-[13px] leading-tight mb-1 line-clamp-2 min-h-[2.2em] -mt-0.5">{product.denominacion}</h3>
+                  <h3 className="font-bold text-slate-800 text-[13px] leading-tight mb-1 line-clamp-2 min-h-[2.2em] -mt-1">{product.denominacion}</h3>
 
                   {/* Price Block */}
                   {editingPrice === product.codigo ? (
@@ -143,7 +141,7 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
                       />
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1 group cursor-pointer active:scale-95 transition-transform origin-left" onClick={() => setEditingPrice(product.codigo)} title="Editar Precio">
+                    <div className="flex items-center gap-1 group cursor-pointer active:scale-95 transition-transform origin-left" onClick={() => setEditingPrice(product.codigo)} title="Editar precio">
                       <div className="flex items-baseline">
                         <span className="text-[10px] font-bold text-slate-400 mr-0.5">$</span>
                         <span className={`text-xl font-black tracking-tighter leading-none ${qty > 0 ? 'text-brand-600' : 'text-slate-900'}`}>
@@ -157,7 +155,7 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
                       </div>
 
                       {customPrices[product.codigo] !== undefined && (
-                        <span className="text-[7px] bg-amber-100 text-amber-700 px-1 py-0.5 rounded font-bold uppercase tracking-wide ml-1">MOD</span>
+                        <span className="text-[7px] bg-amber-100 text-amber-700 px-1 py-0.5 rounded font-bold uppercase tracking-wide ml-1">MODIFICADO</span>
                       )}
                     </div>
                   )}
@@ -172,15 +170,27 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                   </button>
 
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    className={`w-8 h-6 text-center text-base font-black focus:outline-none p-0 bg-transparent ${qty > 0 ? 'text-brand-600' : 'text-slate-300'}`}
-                    value={qty === 0 ? "" : qty}
-                    placeholder="0"
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: parseInt(e.target.value) || 0 })}
-                  />
+                  <div className="relative group cursor-pointer" onClick={(e) => {
+                    const input = e.currentTarget.querySelector('input');
+                    if (input) {
+                      input.focus();
+                      input.select(); // Select content to mimic price edit behavior
+                    }
+                  }} title="Editar cantidad">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      className={`w-12 h-6 text-center text-base font-black focus:outline-none p-0 bg-transparent ${qty > 0 ? 'text-brand-600' : 'text-slate-300'}`}
+                      value={qty === 0 ? "" : qty}
+                      placeholder="0"
+                      onChange={(e) => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: parseInt(e.target.value) || 0 })}
+                      onClick={(e) => e.stopPropagation()} // Prevent parent click from re-triggering selector if clicked directly
+                      onFocus={(e) => e.target.select()}
+                    />
+                    <div className="absolute top-1/2 -translate-y-1/2 -right-1 opacity-50 group-hover:opacity-100 group-hover:text-brand-500 transition-all">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
+                    </div>
+                  </div>
 
                   <button
                     onClick={() => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: Math.max(0, qty - 1) })}
@@ -204,7 +214,7 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
       </div>
 
 
-    </div>
+    </div >
   );
 };
 

@@ -98,7 +98,7 @@ const App: React.FC = () => {
         // Let's SKIP updating users from Sync for now to avoid errors, until we add 'get_sellers' RPC.
         // We will TRY fetching users via RPC inside fetchUsers(), but for sync status we just resolve empty here.
         Promise.resolve({ data: [] }),
-        supabase.from('orders').select('*, order_items(*), customers(name)').order('created_at', { ascending: false }) // Fetch Orders
+        supabase.rpc('get_orders_rpc') // Fetch Orders with Details via RPC
       ]);
 
       if (catRes.error) throw catRes.error;
@@ -140,30 +140,40 @@ const App: React.FC = () => {
       }
 
       // 4. Map Orders
-      if (ordRes.data) {
-        const mappedOrders: Order[] = ordRes.data.map((o: any) => ({
-          pedido_id: o.id, // String as per types.ts
-          cliente_id: o.customer_id, // String
-          cliente_nombre: o.customers?.name || 'Cliente Desconocido',
-          vendedor: 'Vendedor', // Placeholder
-          estado: o.status === 'PENDIENTE' ? OrderStatus.PENDING : (o.status === 'ENVIADO' ? OrderStatus.SENT : OrderStatus.PENDING),
-          fecha: new Date(o.created_at).toLocaleDateString('es-AR'),
-          fecha_iso: o.created_at, // For sorting/filtering
-          total: o.total,
-          status: o.status,
-          items: o.order_items?.map((i: any) => ({
-            codigo: i.product_code,
-            denominacion: i.name_snapshot || 'Producto',
-            precio: i.price_snapshot,
-            cantidad: i.quantity,
-            subtotal: i.subtotal,
-            imagen: ''
-          })) || [],
-          observacion: o.observacion
-        }));
-        setOrders(mappedOrders);
-        localStorage.setItem('local_orders', JSON.stringify(mappedOrders));
+      // Check RPC result structure: { success: boolean, data: [...] }
+      const rpcData = ordRes.data as any; // RPC returns JSONB, typed as any here
+
+      let ordersData = [];
+      if (rpcData && rpcData.success && rpcData.data) {
+        ordersData = rpcData.data;
+      } else if (Array.isArray(rpcData)) {
+        // Fallback if RPC returns array directly (but our RPC wraps in success/data)
+        ordersData = rpcData;
       }
+
+      const mappedOrders: Order[] = ordersData.map((o: any) => ({
+        pedido_id: o.id, // String
+        cliente_id: o.customer_id, // String
+        cliente_nombre: o.customer_name || 'Cliente Desconocido',
+        vendedor: o.seller_name || 'Vendedor', // Now mapped from RPC
+        estado: o.status === 'PENDIENTE' ? OrderStatus.PENDING : (o.status === 'ENVIADO' ? OrderStatus.SENT : OrderStatus.PENDING),
+        fecha: new Date(o.created_at).toLocaleDateString('es-AR'),
+        fecha_iso: o.created_at, // For sorting/filtering
+        total: o.total,
+        status: o.status,
+        items: o.items?.map((i: any) => ({
+          codigo: i.product_code || i.code, // Handle both just in case
+          denominacion: i.name_snapshot || 'Producto',
+          precio: i.price_snapshot,
+          cantidad: i.quantity,
+          subtotal: i.subtotal,
+          imagen: ''
+        })) || [],
+        observacion: o.observacion
+      }));
+      setOrders(mappedOrders);
+      localStorage.setItem('local_orders', JSON.stringify(mappedOrders));
+
 
       setSyncStatus({
         success: true,
@@ -225,7 +235,7 @@ const App: React.FC = () => {
         phone: newCust.telefono,
         email: newCust.email,
         cuit: newCust.cuit,
-        cuit: newCust.cuit,
+
         tax_condition: newCust.iva,
         locality: newCust.localidad // Added locality mapping
       });

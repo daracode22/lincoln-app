@@ -320,7 +320,7 @@ const AdminCustomersView: React.FC<AdminCustomersViewProps> = ({
 
             {/* ADD CUSTOMER MODAL */}
             {showAddModal && (
-                <div className="fixed inset-0 z-[100] flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-20 animate-in fade-in duration-200">
+                <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 pt-20 animate-in fade-in duration-200">
                     {/* Backdrop */}
                     <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowAddModal(false)} />
 
@@ -329,7 +329,7 @@ const AdminCustomersView: React.FC<AdminCustomersViewProps> = ({
 
                         {/* Header */}
                         <div className="p-6 pb-2 flex justify-between items-center shrink-0">
-                            <h3 className="text-xl font-black text-slate-900 tracking-tight">Nuevo Cliente</h3>
+                            <h3 className="text-xl font-black text-slate-900 tracking-tight">Nuevo cliente</h3>
                             <button
                                 onClick={() => setShowAddModal(false)}
                                 className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors"
@@ -431,20 +431,26 @@ const AdminCustomersView: React.FC<AdminCustomersViewProps> = ({
                                     </div>
                                 </div>
 
-                                <button
-                                    type="submit"
-                                    disabled={isSubmittingNew}
-                                    className="h-14 mt-4 bg-indigo-600 text-white rounded-xl font-black text-sm uppercase tracking-widest shadow-lg shadow-indigo-200 active:scale-95 transition-all disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center gap-2"
-                                >
-                                    {isSubmittingNew ? (
-                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                    ) : (
-                                        <>
-                                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-                                            Guardar Cliente
-                                        </>
-                                    )}
-                                </button>
+                                <div className="flex flex-col gap-3 pt-4">
+                                    <button
+                                        type="submit"
+                                        disabled={isSubmittingNew}
+                                        className="w-full bg-indigo-600 text-white py-5 rounded-full font-black text-[11px] uppercase tracking-[0.2em] shadow-lg shadow-indigo-100 active:scale-95 transition-all disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center gap-2"
+                                    >
+                                        {isSubmittingNew ? (
+                                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        ) : (
+                                            'GUARDAR CLIENTE'
+                                        )}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAddModal(false)}
+                                        className="w-full bg-slate-100 text-slate-400 py-4 rounded-full font-black text-[11px] uppercase tracking-[0.2em] active:scale-95 transition-all"
+                                    >
+                                        CANCELAR
+                                    </button>
+                                </div>
                             </form>
                         </div>
                     </div>

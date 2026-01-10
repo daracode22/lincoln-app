@@ -24,7 +24,7 @@ const OrderHistory: React.FC<OrderHistoryProps> = ({ orders, onBack, isAdmin, cu
   const filteredOrders = React.useMemo(() => {
     const term = search.toLowerCase().trim();
     return orders.filter(order => {
-      const matchesCustomer = !customerContext || String(order.cliente_id) === String(customerContext.cliente_id);
+      const matchesCustomer = !customerContext || customerContext.cliente_id === 'CONSULTA' || String(order.cliente_id) === String(customerContext.cliente_id);
 
       const matchesSearch = !term ||
         (order.cliente_nombre && order.cliente_nombre.toLowerCase().includes(term)) ||
@@ -43,7 +43,7 @@ const OrderHistory: React.FC<OrderHistoryProps> = ({ orders, onBack, isAdmin, cu
       <div className="flex flex-col mb-6 px-1">
         <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-3xl font-black text-slate-900 tracking-tight leading-none mb-2">Historial</h2>
+            <h2 className="text-3xl font-black text-slate-900 tracking-tight leading-none mb-2">Ventas</h2>
             <div className="flex items-center gap-2">
               {(search || dateFilter) && (
                 <div className="animate-in fade-in slide-in-from-left-2">
@@ -56,7 +56,7 @@ const OrderHistory: React.FC<OrderHistoryProps> = ({ orders, onBack, isAdmin, cu
           </div>
         </div>
 
-        {customerContext && (
+        {customerContext && customerContext.cliente_id !== 'CONSULTA' && (
           <div className="mt-4 bg-indigo-50 border border-indigo-100 rounded-2xl p-4 flex items-center justify-between">
             <div className="min-w-0">
               <p className="text-[8px] font-black text-indigo-400 uppercase tracking-widest">Filtrado por cliente</p>
@@ -70,7 +70,7 @@ const OrderHistory: React.FC<OrderHistoryProps> = ({ orders, onBack, isAdmin, cu
       </div>
 
       <div className="space-y-3 mb-8 px-1">
-        {!customerContext && (
+        {(!customerContext || customerContext.cliente_id === 'CONSULTA') && (
           <SearchBar value={search} onChange={setSearch} placeholder="Buscar por nombre o ID" />
         )}
         <div className="relative">
@@ -114,7 +114,7 @@ const OrderHistory: React.FC<OrderHistoryProps> = ({ orders, onBack, isAdmin, cu
                 <h3 className="font-extrabold text-slate-900 text-base leading-tight mb-0.5 uppercase truncate">{order.cliente_nombre}</h3>
                 <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">ID: {order.cliente_id || 'N/A'}</p>
                 <div className="flex justify-between items-center">
-                  <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest">{(order.items || []).length} ítems</p>
+                  <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest">{(order.items || []).length} {(order.items || []).length === 1 ? 'ítem' : 'ítems'}</p>
                   <p className="text-xl font-black text-slate-900 tabular-nums">${(order.total || 0).toLocaleString('es-AR')}</p>
                 </div>
               </div>

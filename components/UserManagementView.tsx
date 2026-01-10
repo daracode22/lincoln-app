@@ -129,7 +129,7 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
       {showAddModal && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-sm animate-in">
           <form onSubmit={handleAddUser} className="bg-white w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl border border-white/20">
-            <h3 className="text-2xl font-black text-slate-900 mb-6 tracking-tight">Nuevo Vendedor</h3>
+            <h3 className="text-2xl font-black text-slate-900 mb-6 tracking-tight">Nuevo vendedor</h3>
             <div className="space-y-4 mb-8">
               <div>
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Nombre Completo</label>
@@ -139,8 +139,8 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
                   value={newName}
                   onChange={e => setNewName(e.target.value)}
                   className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none font-bold"
-                  placeholder="Ej: Roberto Gomez"
                 />
+
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -151,8 +151,8 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
                     value={newUsername}
                     onChange={e => setNewUsername(e.target.value.toUpperCase())}
                     className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none font-black uppercase"
-                    placeholder="Ej: GOMEZR"
                   />
+
                 </div>
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Contraseña</label>
@@ -161,8 +161,8 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
                     value={newPin}
                     onChange={e => setNewPin(e.target.value)}
                     className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none font-bold"
-                    placeholder="Clave"
                   />
+
                 </div>
               </div>
 
@@ -173,8 +173,8 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
                   value={newPhone}
                   onChange={e => setNewPhone(e.target.value)}
                   className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none font-bold"
-                  placeholder="Ej: 3555 123456"
                 />
+
               </div>
             </div>
             <div className="flex flex-col gap-3">

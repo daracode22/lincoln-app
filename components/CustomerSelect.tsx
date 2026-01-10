@@ -104,7 +104,7 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
         </div>
         <input
           type="text"
-          placeholder="Buscar cliente por nombre o ID..."
+          placeholder="Buscar cliente por nombre o ID"
           className="w-full h-14 pl-12 pr-4 bg-white rounded-2xl border-none shadow-sm text-slate-900 placeholder-slate-400 font-bold focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -287,43 +287,28 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
 
               return <div
                 key={c.cliente_id}
+                className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between shrink-0 active:scale-[0.98] transition-all cursor-pointer hover:border-indigo-200 group relative overflow-hidden"
                 onClick={() => setSelectedCustomerView(c)}
-                className="group bg-white p-3 rounded-[1.2rem] border border-slate-100 shadow-sm flex flex-col gap-3 relative overflow-hidden active:scale-[0.98] transition-all cursor-pointer hover:border-indigo-200"
               >
                 {/* Hover Effect */}
                 <div className="absolute inset-0 bg-indigo-50 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
 
-                <div className="flex items-center gap-3 relative z-10">
-                  {/* ID Circle */}
-                  <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-[10px] font-black text-slate-500 shrink-0 border-2 border-slate-100 group-hover:border-indigo-200 group-hover:bg-white group-hover:text-indigo-600 transition-all">
-                    {c.cliente_id}
+                <div className="flex items-center gap-4 min-w-0 flex-1 relative z-10">
+                  <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-xs font-black text-slate-500 shrink-0 border-2 border-slate-100 group-hover:border-indigo-200 group-hover:bg-white group-hover:text-indigo-600 transition-all">
+                    {c.cliente_nombre.substring(0, 2).toUpperCase()}
                   </div>
-
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-slate-900 text-sm truncate leading-tight mb-0.5 group-hover:text-indigo-700 transition-colors">{c.cliente_nombre}</h3>
-                    <div className="flex items-center gap-2">
-                      {c.localidad && <span className="text-[9px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">{c.localidad}</span>}
-                      <p className="text-slate-300 text-[10px] font-bold truncate">{c.direccion || 'Sin dirección'}</p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <h3 className="font-bold text-slate-900 text-sm leading-tight truncate group-hover:text-indigo-700 transition-colors uppercase">{c.cliente_nombre}</h3>
                     </div>
+                    <p className="text-[11px] text-slate-400 font-bold truncate flex items-center gap-1 uppercase">
+                      {c.direccion || 'SIN DIRECCIÓN'}
+                    </p>
                   </div>
                 </div>
 
-                {/* Quick Actions */}
-                <div className="flex gap-2 relative z-10">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onSelect(c); }}
-                    className="flex-1 h-8 bg-indigo-600 text-white rounded-lg font-black text-[9px] uppercase tracking-widest shadow-md shadow-indigo-100 active:scale-95 transition-all flex items-center justify-center gap-1.5 hover:bg-indigo-700"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
-                    CREAR PEDIDO
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onViewCustomerHistory(c); }}
-                    className="flex-1 h-8 bg-white border border-slate-200 text-slate-500 rounded-lg font-black text-[9px] uppercase tracking-widest active:scale-95 transition-all flex items-center justify-center gap-1.5 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-200"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20v-6M6 20V10M18 20V4" /></svg>
-                    VER HISTORIAL
-                  </button>
+                <div className="w-8 h-8 flex items-center justify-center text-slate-300 group-hover:text-indigo-500 relative z-10 transition-colors">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
                 </div>
               </div>
             }
@@ -421,6 +406,120 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
                   )}
                 </button>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DETAIL VIEW BOTTOM SHEET */}
+      {selectedCustomerView && (
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-20 animate-in fade-in duration-200">
+          {/* Backdrop */}
+          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setSelectedCustomerView(null)} />
+
+          {/* Modal Content */}
+          <div className="relative bg-white w-full max-w-md rounded-t-[2.5rem] sm:rounded-3xl shadow-2xl overflow-hidden animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
+
+            {/* Top Decorative & Close Button */}
+            <div className="h-28 bg-gradient-to-br from-indigo-500 via-purple-500 to-indigo-600 relative shrink-0">
+              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
+              <div className="absolute top-4 right-4 z-20">
+                <button
+                  onClick={() => setSelectedCustomerView(null)}
+                  className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white hover:bg-white/30 transition-colors border border-white/20 shadow-sm"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="flex flex-col items-center px-6 pb-8 -mt-16 overflow-y-auto relative z-10">
+
+              {/* Avatar */}
+              <div className="w-32 h-32 bg-white rounded-full p-2 shadow-xl shadow-indigo-900/10 mb-3 shrink-0">
+                <div className="w-full h-full bg-slate-50 rounded-full flex items-center justify-center text-4xl font-black text-slate-300 border-4 border-slate-50">
+                  {selectedCustomerView.cliente_nombre.substring(0, 2).toUpperCase()}
+                </div>
+              </div>
+
+              {/* Name */}
+              <h2 className="text-2xl font-black text-slate-900 text-center leading-tight mb-2 uppercase max-w-xs">{selectedCustomerView.cliente_nombre.toUpperCase()}</h2>
+
+              {/* ID Pill (Below Name) */}
+              <div className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-black mb-8 border border-indigo-100">
+                {selectedCustomerView.cliente_id}
+              </div>
+
+              {/* Details Grid */}
+              <div className="w-full grid gap-3 mb-8">
+
+                {/* Dirección */}
+                <div className="bg-slate-50 p-4 rounded-2xl flex items-center gap-4 border border-slate-100">
+                  <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-indigo-500 shadow-sm border border-slate-50 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Dirección</p>
+                    <p className="text-sm font-bold text-slate-800 leading-tight">{selectedCustomerView.direccion || 'Sin dirección'}</p>
+                  </div>
+                </div>
+
+                {/* Localidad (Field below Address) */}
+                <div className="bg-slate-50 p-4 rounded-2xl flex items-center gap-4 border border-slate-100">
+                  <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-indigo-500 shadow-sm border border-slate-50 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" /></svg>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-0.5">Localidad</p>
+                    <p className="text-sm font-bold text-slate-800 leading-tight">{selectedCustomerView.localidad || 'LINCOLN'}</p>
+                  </div>
+                </div>
+
+                {/* CUIT / IVA row */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">CUIT</p>
+                    <p className="text-sm font-mono font-bold text-slate-700 truncate">{selectedCustomerView.cuit || '-'}</p>
+                  </div>
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Cond. IVA</p>
+                    <p className="text-sm font-bold text-slate-700 truncate">{selectedCustomerView.iva || 'Consumidor Final'}</p>
+                  </div>
+                </div>
+
+                {/* Phone */}
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-emerald-500 shadow-sm border border-slate-50">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Teléfono</p>
+                      <p className="text-sm font-bold text-slate-800">{selectedCustomerView.telefono || 'No registrado'}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Buttons: Armar Pedido & Ver Historial */}
+              <div className="grid grid-cols-2 gap-4 w-full">
+                <button
+                  onClick={() => onSelect(selectedCustomerView)}
+                  className="bg-slate-900 text-white p-4 rounded-xl flex flex-col items-center justify-center gap-2 shadow-lg shadow-slate-900/20 active:scale-95 transition-all"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+                  <span className="text-xs font-black uppercase tracking-wider">Armar pedido</span>
+                </button>
+                <button
+                  onClick={() => onViewCustomerHistory(selectedCustomerView)}
+                  className="bg-white text-slate-700 border-2 border-slate-100 p-4 rounded-xl flex flex-col items-center justify-center gap-2 shadow-sm active:bg-slate-50 active:scale-95 transition-all"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                  <span className="text-xs font-black uppercase tracking-wider">Ver historial</span>
+                </button>
+              </div>
+
             </div>
           </div>
         </div>
