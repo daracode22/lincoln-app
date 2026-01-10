@@ -87,7 +87,7 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
     return customers.filter(c =>
       c.cliente_nombre.toLowerCase().includes(search.toLowerCase()) ||
       c.cliente_id.toLowerCase().includes(search.toLowerCase())
-    );
+    ).sort((a, b) => a.cliente_id.localeCompare(b.cliente_id, undefined, { numeric: true }));
   }, [customers, search]);
 
   return (
@@ -303,6 +303,8 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
                     </div>
                     <p className="text-[11px] text-slate-400 font-bold truncate flex items-center gap-1 uppercase">
                       {c.direccion || 'SIN DIRECCIÓN'}
+                      {c.localidad && <span className="text-slate-300 mx-1">•</span>}
+                      {c.localidad}
                     </p>
                   </div>
                 </div>
@@ -413,12 +415,12 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
 
       {/* DETAIL VIEW BOTTOM SHEET */}
       {selectedCustomerView && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-20 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
           {/* Backdrop */}
           <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setSelectedCustomerView(null)} />
 
           {/* Modal Content */}
-          <div className="relative bg-white w-full max-w-md rounded-t-[2.5rem] sm:rounded-3xl shadow-2xl overflow-hidden animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
+          <div className="relative bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
 
             {/* Top Decorative & Close Button */}
             <div className="h-28 bg-gradient-to-br from-indigo-500 via-purple-500 to-indigo-600 relative shrink-0">
