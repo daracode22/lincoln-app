@@ -668,7 +668,7 @@ const App: React.FC = () => {
               onSync={handleSync}
               onViewUsers={handleViewUsers}
               onViewValues={() => setCurrentStep('billing')}
-              onViewHistory={() => setCurrentStep('history')}
+              onViewHistory={() => { setSelectedCustomer(null); setCurrentStep('history'); }}
               onLogout={() => { setUser(null); setCurrentStep('login'); }}
               onViewCustomers={() => setCurrentStep('adminCustomers')}
               onSelectCustomer={(c) => {

@@ -169,9 +169,9 @@ const OrderHistory: React.FC<OrderHistoryProps> = ({ orders, onBack, isAdmin, cu
       {orderToRepeat && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-sm animate-in">
           <div className="bg-white w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl text-center">
-            <h3 className="text-2xl font-black text-slate-900 mb-6 tracking-tight text-center">¿Repetir Pedido?</h3>
+            <h3 className="text-2xl font-black text-slate-900 mb-6 tracking-tight text-center">¿Querés repetir el pedido?</h3>
             <div className="flex flex-col gap-3">
-              <button onClick={() => { onRepeatOrder(orderToRepeat); setOrderToRepeat(null); }} className="w-full bg-indigo-600 text-white py-5 rounded-full font-black text-[11px] uppercase tracking-widest active:scale-95 transition-all shadow-lg shadow-indigo-100">SÍ, CARGAR CARRITO</button>
+              <button onClick={() => { onRepeatOrder(orderToRepeat); setOrderToRepeat(null); }} className="w-full bg-indigo-600 text-white py-5 rounded-full font-black text-[11px] uppercase tracking-widest active:scale-95 transition-all shadow-lg shadow-indigo-100">CONFIRMAR</button>
               <button onClick={() => setOrderToRepeat(null)} className="w-full bg-slate-100 text-slate-400 py-4 rounded-full font-black text-[11px] uppercase tracking-widest active:scale-95 transition-all">CANCELAR</button>
             </div>
           </div>
