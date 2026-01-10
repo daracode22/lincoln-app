@@ -49,6 +49,7 @@ export interface Order {
 export type UserRole = 'VENDEDOR' | 'ADMIN';
 
 export interface User {
+  uid?: string; // Supabase UUID
   vendedor_id?: string;
   nombre: string;
   pin: string;
@@ -61,5 +62,5 @@ export interface AppState {
   user: User | null;
   selectedCustomer: Customer | null;
   cart: CartItem[];
-  currentStep: 'login' | 'customer' | 'catalog' | 'cart' | 'confirm' | 'history' | 'billing' | 'userManagement' | 'adminDashboard';
+  currentStep: 'login' | 'customer' | 'catalog' | 'cart' | 'confirm' | 'history' | 'billing' | 'userManagement' | 'adminDashboard' | 'adminCustomers';
 }

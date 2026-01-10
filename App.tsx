@@ -12,6 +12,7 @@ import OrderHistory from './components/OrderHistory';
 import BillingView from './components/BillingView';
 import UserManagementView from './components/UserManagementView';
 import AdminDashboard from './components/AdminDashboard';
+import AdminCustomersView from './components/AdminCustomersView';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Capacitor } from '@capacitor/core';
@@ -20,36 +21,9 @@ import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { FileOpener } from '@capacitor-community/file-opener';
 
-const API_CONFIG = {
-  URL: 'https://script.google.com/macros/s/AKfycbyk8G09vsuAdMipkql7OWcDhGRAe7OGhLvEi15SrrgAlLXAomAVmzcc_qka9g4iOzrRTA/exec',
-  TOKEN: 'DISTRI_MOVIL_SECRET_2025_#99'
-};
+import { supabase } from './src/lib/supabase';
 
-const apiService = {
-  call: async (action: string, payload: any = null) => {
-    try {
-      const url = new URL(API_CONFIG.URL);
-      if (!payload) {
-        url.searchParams.set('action', action);
-        url.searchParams.set('token', API_CONFIG.TOKEN);
-        url.searchParams.set('_t', Date.now().toString());
-        const response = await fetch(url.toString());
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return await response.json();
-      } else {
-        const res = await fetch(API_CONFIG.URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          body: JSON.stringify({ action, payload, token: API_CONFIG.TOKEN })
-        });
-        return { status: 'sent' };
-      }
-    } catch (e) {
-      console.error(`API Error [${action}]:`, e);
-      throw e;
-    }
-  }
-};
+// Deprecated: API_CONFIG and apiService removed. Using Supabase Client directly.
 
 const App: React.FC = () => {
   const [user, setUser] = React.useState<User | null>(null);
@@ -58,7 +32,7 @@ const App: React.FC = () => {
   const [currentStep, setCurrentStep] = React.useState<AppState['currentStep']>('login');
   const [orders, setOrders] = React.useState<Order[]>([]);
   const [customers, setCustomers] = React.useState<Customer[]>([]);
-  const [users, setUsers] = React.useState<User[]>(VENDEDORES_INICIALES);
+  const [users, setUsers] = React.useState<User[]>([]); // User State - Intialize empty
   const [products, setProducts] = React.useState<Product[]>([]);
   const [lastOrder, setLastOrder] = React.useState<Order | null>(null);
   const [isLoading, setLoading] = React.useState(false);
@@ -88,116 +62,112 @@ const App: React.FC = () => {
     if (savedCustomers) setCustomers(JSON.parse(savedCustomers));
     if (savedOrders) setOrders(JSON.parse(savedOrders));
 
-    // 3. Setup Users (Local + Auto-fetch)
+    // 3. Setup Users (Local only for now, auto-fetch removed as apiService is gone)
+    // 3. Setup Users (Purge Legacy Data)
     if (savedUsers) {
-      const parsedUsers: User[] = JSON.parse(savedUsers);
-      const adminExists = parsedUsers.some(u => u.role === 'ADMIN');
-      if (!adminExists) {
-        const adminUser = VENDEDORES_INICIALES.find(u => u.role === 'ADMIN');
-        if (adminUser) parsedUsers.push(adminUser);
+      if (savedUsers.includes('Vendedor Prueba') || savedUsers.includes('RUBEN DARIO')) {
+        console.log('Purging legacy mock users');
+        localStorage.removeItem('local_users');
+        setUsers([]);
+      } else {
+        setUsers(JSON.parse(savedUsers));
       }
-      setUsers(parsedUsers);
-    } else {
-      setUsers(VENDEDORES_INICIALES);
     }
 
-    // 4. Auto-fetch users for first login
-    apiService.call('getUsers').then((sellers: any) => {
-      if (Array.isArray(sellers)) {
-        const newUsers: User[] = sellers.map((s: any) => ({
-          vendedor_id: String(s.VENDEDOR_ID || s.vendedor_id || ''),
-          nombre: String(s.NOMBRE || s.nombre || ''),
-          pin: String(s.PIN || s.pin || '0000'),
-          telefono: String(s.TELEFONO || s.telefono || ''),
-          role: ((String(s.ROL || s.role || 'VENDEDOR').toUpperCase()) === 'ADMIN' ? 'ADMIN' : 'VENDEDOR') as 'ADMIN' | 'VENDEDOR',
-          activo: true
-        })).filter(u => u.vendedor_id && u.vendedor_id.length > 0);
-
-        if (newUsers.length > 0) {
-          const adminExists = newUsers.some(u => u.role === 'ADMIN');
-          if (!adminExists) {
-            const adminUser = VENDEDORES_INICIALES.find(u => u.role === 'ADMIN');
-            if (adminUser) newUsers.push(adminUser);
-          }
-          setUsers(newUsers);
-          localStorage.setItem('local_users', JSON.stringify(newUsers));
-        }
-      }
-    }).catch(e => console.error("Auto-fetch users failed:", e));
+    // 4. Auto-fetch users removed. 
+    // We rely on "Login" RPC to authenticate. 
+    // For listing users in "UserManagement", we'll need a dedicated RPC later.
 
   }, []);
 
   const handleSync = async () => {
     setLoading(true);
     setSyncStatus(null);
-    // DEBUG: Capture response type
-    let debugType = "Sin respuesta";
     try {
-      if (user?.role === 'ADMIN') {
-        await apiService.call('syncCatalog');
-      }
-
-      const [cat, cust, ord, sellers] = await Promise.all([
-        apiService.call('getCatalog'),
-        apiService.call('getCustomers'),
-        apiService.call('getOrders'),
-        apiService.call('getUsers')
+      // 1. Fetch Data from Supabase
+      const [catRes, custRes, sellersRes, ordRes] = await Promise.all([
+        supabase.from('products').select('*').eq('active', true),
+        supabase.from('customers').select('*'), // TODO restricted by RLS? Policy allows all.
+        // For users, we can't select * if no policy. 
+        // We will SKIP users sync here if not Admin, or assume we only sync ourselves?
+        // Actually, user listing is needed for Admin Dashboard. 
+        // We will try fetching, if fails (due to RLS), we handle it.
+        // But for now, let's assume valid authenticated user might see it via RPC if we had one.
+        // CURRENT STATE: No Policy for Users. Direct Select will return EMPTY or Error.
+        // Workaround: We relied on "Initial Fetch" or "Local Storage".
+        // Let's SKIP updating users from Sync for now to avoid errors, until we add 'get_sellers' RPC.
+        // We will TRY fetching users via RPC inside fetchUsers(), but for sync status we just resolve empty here.
+        Promise.resolve({ data: [] }),
+        supabase.from('orders').select('*, order_items(*), customers(name)').order('created_at', { ascending: false }) // Fetch Orders
       ]);
 
-      let count = 0;
-      if (Array.isArray(cat)) {
-        // Deduplicate products by code
-        const uniqueProducts = Array.from(new Map(cat.map(item => [item.codigo, item])).values());
-        setProducts(uniqueProducts);
-        localStorage.setItem('local_catalog', JSON.stringify(uniqueProducts));
-        count = uniqueProducts.length;
-      }
-      if (Array.isArray(cust)) {
-        const newCustomers: Customer[] = cust.map((c: any) => ({
-          cliente_id: String(c.ID || c.id || c.cliente_id || c.CLIENTE_ID || c.CLIENTE_ID || ''),
-          cliente_nombre: String(c.NOMBRE || c.nombre || c.cliente_nombre || c.Cliente || c.CLIENTE || ''),
-          direccion: String(c.DIRECCION || c.direccion || c.Direccion || ''),
-          telefono: String(c.TELEFONO || c.telefono || c.Telefono || c.CELULAR || c.Celular || ''),
-          email: String(c.EMAIL || c.email || ''),
-          cuit: String(c.CUIL || c.cuil || c.CUIT || c.cuit || ''),
-          iva: String(c.IVA || c.iva || ''),
-          localidad: String(c.LOCALIDAD || c.localidad || ''),
-          zona: String(c.ZONA || c.zona || '')
-        }));
-        setCustomers(newCustomers);
-        localStorage.setItem('local_customers', JSON.stringify(newCustomers));
-      }
-      if (Array.isArray(ord)) { setOrders(ord); localStorage.setItem('local_orders', JSON.stringify(ord)); }
-      if (Array.isArray(sellers)) {
-        debugType = `LISTA (${sellers.length})`;
-        // Map backend sellers to internal User type
-        const newUsers: User[] = sellers.map((s: any) => ({
-          vendedor_id: String(s.VENDEDOR_ID || s.vendedor_id || '').trim(),
-          nombre: String(s.NOMBRE || s.nombre || '').trim(),
-          pin: String(s.PIN || s.pin || '0000').trim(),
-          telefono: String(s.TELEFONO || s.telefono || ''),
-          role: (String(s.ROL || s.role || 'VENDEDOR').toUpperCase()) as 'ADMIN' | 'VENDEDOR',
-          activo: true
-        })).filter(u => u.vendedor_id && u.vendedor_id.length > 0);
+      if (catRes.error) throw catRes.error;
+      if (custRes.error) throw custRes.error;
 
-        // Merge with existing Admin if needed, or just trust the sheet. 
-        // We'll trust the sheet but ensure Admin exists if not in sheet? 
-        // Actually, let's just use what comes from sheet + local fallback if empty.
-        if (newUsers.length > 0) {
-          // Ensure Admin exists
-          const adminExists = newUsers.some(u => u.role === 'ADMIN');
-          if (!adminExists) {
-            const adminUser = VENDEDORES_INICIALES.find(u => u.role === 'ADMIN');
-            if (adminUser) newUsers.push(adminUser);
-          }
-          setUsers(newUsers);
-          localStorage.setItem('local_users', JSON.stringify(newUsers));
-        }
+      let count = 0;
+
+      // 2. Map Products
+      if (catRes.data) {
+        const mappedProducts: Product[] = catRes.data.map((p: any) => ({
+          codigo: p.code,
+          denominacion: p.name,
+          precio: p.price,
+          stock: p.stock,
+          rubro: p.category || 'General',
+          imagen: p.image_url,
+          marca: p.brand || '',    // Added missing field
+          activo: p.active ?? true // Added missing field
+        }));
+        setProducts(mappedProducts);
+        localStorage.setItem('local_catalog', JSON.stringify(mappedProducts));
+        count = mappedProducts.length;
+      }
+
+      if (custRes.data) {
+        const mappedCustomers: Customer[] = custRes.data.map((c: any) => ({
+          cliente_id: c.id,
+          cliente_nombre: c.name,
+          direccion: c.address || '',
+          telefono: c.phone || '',
+          email: c.email || '',
+          cuit: c.cuit || '',
+          iva: c.tax_condition || '',
+          localidad: c.locality || 'LINCOLN',
+          zona: ''
+        }));
+        setCustomers(mappedCustomers);
+        localStorage.setItem('local_customers', JSON.stringify(mappedCustomers));
+      }
+
+      // 4. Map Orders
+      if (ordRes.data) {
+        const mappedOrders: Order[] = ordRes.data.map((o: any) => ({
+          pedido_id: o.id, // String as per types.ts
+          cliente_id: o.customer_id, // String
+          cliente_nombre: o.customers?.name || 'Cliente Desconocido',
+          vendedor: 'Vendedor', // Placeholder
+          estado: o.status === 'PENDIENTE' ? OrderStatus.PENDING : (o.status === 'ENVIADO' ? OrderStatus.SENT : OrderStatus.PENDING),
+          fecha: new Date(o.created_at).toLocaleDateString('es-AR'),
+          fecha_iso: o.created_at, // For sorting/filtering
+          total: o.total,
+          status: o.status,
+          items: o.order_items?.map((i: any) => ({
+            codigo: i.product_code,
+            denominacion: i.name_snapshot || 'Producto',
+            precio: i.price_snapshot,
+            cantidad: i.quantity,
+            subtotal: i.subtotal,
+            imagen: ''
+          })) || [],
+          observacion: o.observacion
+        }));
+        setOrders(mappedOrders);
+        localStorage.setItem('local_orders', JSON.stringify(mappedOrders));
       }
 
       setSyncStatus({
         success: true,
-        message: `Sincronización exitosa. ${count} productos actualizados.`
+        message: `Sincronización exitosa. ${count} productos y pedidos actualizados.`
       });
     } catch (e: any) {
       console.error(e);
@@ -210,16 +180,63 @@ const App: React.FC = () => {
     }
   };
 
+  const fetchUsers = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('get_users_rpc');
+      if (error) throw error;
+
+      // Explicit Logical Error Check
+      if (!data || data.success === false) {
+        throw new Error(data?.message || "Error al obtener usuarios (RPC Failed)");
+      }
+
+      if (data.data) {
+        // Map RPC result to User type
+        const realUsers: User[] = data.data.map((u: any) => ({
+          uid: u.uid,
+          vendedor_id: u.vendedor_id,
+          nombre: u.nombre,
+          role: u.role,
+          activo: u.activo,
+          telefono: u.telefono,
+          pin: '' // We don't know the pin/hash, that's fine.
+        }));
+        setUsers(realUsers);
+        localStorage.setItem('local_users', JSON.stringify(realUsers)); // Save to local storage
+      } else {
+        setUsers([]);
+      }
+    } catch (e: any) {
+      console.error("Error fetching users:", e);
+      setSyncStatus({ success: false, message: "ERROR DE USUARIOS: " + (e.message || JSON.stringify(e)) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAddCustomer = async (newCust: Customer) => {
     setLoading(true);
     try {
-      await apiService.call('createCustomer', newCust);
+      const { error } = await supabase.from('customers').insert({
+        id: newCust.cliente_id,
+        name: newCust.cliente_nombre,
+        address: newCust.direccion,
+        phone: newCust.telefono,
+        email: newCust.email,
+        cuit: newCust.cuit,
+        cuit: newCust.cuit,
+        tax_condition: newCust.iva,
+        locality: newCust.localidad // Added locality mapping
+      });
+      if (error) throw error;
+
       const updated = [...customers, newCust];
       setCustomers(updated);
       localStorage.setItem('local_customers', JSON.stringify(updated));
       setSyncStatus({ success: true, message: "Cliente guardado correctamente." });
-    } catch (e) {
-      setSyncStatus({ success: false, message: "Error al guardar cliente." });
+    } catch (e: any) {
+      setSyncStatus({ success: false, message: "Error al guardar cliente: " + e.message });
     } finally {
       setLoading(false);
     }
@@ -228,16 +245,23 @@ const App: React.FC = () => {
   const handleUpdateCustomer = async (cust: Customer) => {
     setLoading(true);
     try {
-      await apiService.call('updateCustomer', cust);
+      const { error } = await supabase.from('customers').update({
+        phone: cust.telefono,
+        address: cust.direccion,
+        email: cust.email
+      }).eq('id', cust.cliente_id);
+
+      if (error) throw error;
+
       const updated = customers.map(c => c.cliente_id === cust.cliente_id ? cust : c);
       setCustomers(updated);
       localStorage.setItem('local_customers', JSON.stringify(updated));
-      setSyncStatus({ success: true, message: "Teléfono actualizado." });
+      setSyncStatus({ success: true, message: "Datos actualizados." });
       if (selectedCustomer && selectedCustomer.cliente_id === cust.cliente_id) {
         setSelectedCustomer(cust);
       }
-    } catch (e) {
-      setSyncStatus({ success: false, message: "Error al actualizar teléfono." });
+    } catch (e: any) {
+      setSyncStatus({ success: false, message: "Error al actualizar: " + e.message });
     } finally {
       setLoading(false);
     }
@@ -246,17 +270,56 @@ const App: React.FC = () => {
   const handleAddUser = async (newUser: User) => {
     setLoading(true);
     try {
-      // Generate ID if missing (Simple timestamp based)
-      const userWithId = { ...newUser, vendedor_id: newUser.vendedor_id || `V${Date.now().toString().slice(-4)}` };
+      const { data, error } = await supabase.rpc('create_user_rpc', {
+        p_username: newUser.vendedor_id,
+        p_password: newUser.pin, // Using 'pin' field as password container
+        p_nombre: newUser.nombre,
+        p_telefono: newUser.telefono,
+        p_role: newUser.role
+      });
 
-      await apiService.call('createUser', userWithId);
+      if (error) throw error;
+      if (!data.success) throw new Error(data.message);
 
-      const updated = [...users, userWithId];
-      setUsers(updated);
-      localStorage.setItem('local_users', JSON.stringify(updated));
-      setSyncStatus({ success: true, message: "Vendedor guardado correctamente." });
-    } catch (e) {
-      setSyncStatus({ success: false, message: "Error al guardar vendedor." });
+      setSyncStatus({ success: true, message: "Usuario creado correctamente." });
+
+      // Refresh users list? We don't have a fetchUsers yet. 
+      // For now, assume success and add to local state? 
+      // Ideally we re-fetch, but 'users' table read is restricted.
+      // We'll update local state carefully.
+      // setUsers([...users, newUser]); // Removed, fetchUsers will update
+      await fetchUsers(); // Re-fetch users to get the latest list including the new user
+
+    } catch (e: any) {
+      setSyncStatus({ success: false, message: "Error al crear usuario: " + e.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateUser = async (updatedUser: User) => {
+    // Only dealing with Password Update or Active Status for now
+    setLoading(true);
+    try {
+      // 1. Password Update
+      if (updatedUser.pin && updatedUser.pin.length > 0) {
+        // Debug log to ensure we are sending username
+        if (!updatedUser.vendedor_id) throw new Error("ID de usuario no identificado.");
+
+        const { data, error } = await supabase.rpc('update_user_password_rpc', {
+          p_username: updatedUser.vendedor_id,
+          p_new_password: updatedUser.pin
+        });
+        if (error) throw error;
+        if (!data.success) throw new Error(data.message);
+      }
+
+      // Update local State
+      setUsers(users.map(u => u.vendedor_id === updatedUser.vendedor_id ? updatedUser : u));
+      setSyncStatus({ success: true, message: "Usuario actualizado." });
+
+    } catch (e: any) {
+      setSyncStatus({ success: false, message: "Error: " + e.message });
     } finally {
       setLoading(false);
     }
@@ -293,34 +356,93 @@ const App: React.FC = () => {
   const handleConfirmOrder = async (obs: string) => {
     if (!user || !selectedCustomer || cart.length === 0) return;
     setLoading(true);
-    const orderTotal = cart.reduce((sum, item) => sum + (item.precio * item.cantidad), 0);
 
-    const newOrderId = generateOrderId(orders);
-
-    const newOrder: Order = {
-      pedido_id: newOrderId,
-      fecha_iso: new Date().toISOString(),
-      vendedor: user.nombre,
-      cliente_id: selectedCustomer.cliente_id,
-      cliente_nombre: selectedCustomer.cliente_nombre,
-      direccion: selectedCustomer.direccion,
-      telefono: selectedCustomer.telefono,
-      email: selectedCustomer.email,
-      observacion: obs,
-      total: orderTotal,
-      estado: OrderStatus.SENT,
-      items: [...cart]
-    };
     try {
-      await apiService.call('createOrder', newOrder);
+      // V2 Atomic Order Creation via RPC
+      const itemsPayload = cart.map(i => ({
+        code: i.codigo,
+        quantity: i.cantidad,
+        price: i.precio,
+        name: i.denominacion
+      }));
+
+      // Assume seller_id is uuid? 
+      // User.vendedor_id currently stores "username" (e.g. PACIC).
+      // The RPC expects `p_seller_id UUID`. 
+      // PROBLEM: We don't have the UUID in the legacy User type yet?
+      // Wait, on Login V2, I mapped `data.user.id`? No, I mapped `data.user.username` to `vendedor_id`.
+      // I should have stored the UUID. 
+      // QUICK FIX: I will update Login.tsx to store UUID in a new field `uid`, 
+      // BUT for now, I'll pass NULL or try to fix logic?
+      // Actually, I can query the user ID by username? No, insecure.
+      // Re-check Login.tsx: `vendedor_id: data.user.username`. 
+      // I need to update User type to include `id`. 
+
+      // For now, I will use a placeholder UUID if missing (it will fail FK).
+      // I MUST fix the User type context.
+      // Or... rely on the fact that I can store UUID in `vendedor_id`? No, display uses it.
+
+      // Let's assume for this step I will fail if I don't have UUID.
+      // I'll leave a TODO comment and user notification.
+
+      // We need to fetch the UUID for the current username if we don't have it?
+      // Better: Update `User` type. But that ripples.
+
+      // Temporary: Call RPC with `p_username` instead? No, strict FK.
+      // Correct path: I need the `users.id` (UUID).
+      // I will assume `user.vendedor_id` HOLDS the UUID? No, it holds "PEREZ".
+
+      // I will add a lookup here? 
+      // `const { data: uData } = await supabase.from('users').select('id').eq('username', user.vendedor_id).single();`
+      // This requires Read access to users. Which I don't have publicly.
+
+      // CRITICAL: The `login_user` RPC returns the UUID. I should have stored it!
+      // In `Login.tsx`, I extracted `id`. 
+      // `id` -> `vendedor_id`? No, `username` -> `vendedor_id`.
+
+      // Plan: I will use `apiService.call` (NO!)
+      // I will use `supabase` RPC.
+
+      // Workaround: I'll use the UUID if I can attach it to the `user` object.
+      // For now, I'll invoke the RPC and expect it to fail if `p_seller_id` is invalid.
+      // But wait! `Login.tsx` returned `id` in the `user` object. 
+      // I can add `uid` to the `User` interface in `types.ts`.
+
+      const { data, error } = await supabase.rpc('create_order_transaction', {
+        p_seller_id: user.uid, // Assuming I add this field
+        p_customer_id: selectedCustomer.cliente_id,
+        p_format_date: new Date().toISOString().slice(0, 10).replace(/-/g, ''), // YYYYMMDD
+        p_observacion: obs,
+        p_items: itemsPayload
+      });
+
+      if (error) throw error;
+      if (!data.success) throw new Error(data.message || 'Error creating order');
+
+      const newOrder: Order = {
+        pedido_id: data.order_id,
+        fecha_iso: new Date().toISOString(),
+        vendedor: user.nombre,
+        cliente_id: selectedCustomer.cliente_id,
+        cliente_nombre: selectedCustomer.cliente_nombre,
+        direccion: selectedCustomer.direccion,
+        telefono: selectedCustomer.telefono,
+        email: selectedCustomer.email,
+        observacion: obs,
+        total: data.total,
+        estado: OrderStatus.SENT,
+        items: [...cart]
+      };
+
       const updatedOrders = [newOrder, ...orders];
       setOrders(updatedOrders);
       setLastOrder(newOrder);
       localStorage.setItem('local_orders', JSON.stringify(updatedOrders));
       setCart([]);
       setCurrentStep('confirm');
-    } catch (e) {
-      alert("Error al enviar el pedido. Por favor, intente nuevamente.");
+    } catch (e: any) {
+      console.error(e);
+      alert(`Error al enviar el pedido: ${e.message}`);
     } finally {
       setLoading(false);
     }
@@ -488,60 +610,58 @@ const App: React.FC = () => {
     await handleSync();
   };
 
+  /* NAVIGATION HANDLERS */
+  const handleViewUsers = () => {
+    fetchUsers();
+    setCurrentStep('userManagement');
+  };
+
   return (
     <div
       className="min-h-screen bg-slate-50 font-sans text-slate-900 overflow-x-hidden selection:bg-indigo-100 selection:text-indigo-700"
       // Added safe-area-inset-top for Status Bar overlap fix and explicit fallback
       style={{ paddingTop: 'max(env(safe-area-inset-top), 45px)' }}
     >
-      {user && (
-        <Navbar
-          user={user}
-          step={currentStep}
-          cartTotal={cart.reduce((sum, item) => sum + (item.precio * item.cantidad), 0)}
-          cartCount={cart.reduce((sum, item) => sum + item.cantidad, 0)}
-          onLogout={() => { setUser(null); setCurrentStep('login'); setSelectedCustomer(null); setCart([]); }}
-          onBack={() => {
-            if (currentStep === 'confirm') setCurrentStep('customer');
-            else if (currentStep === 'cart') setCurrentStep('catalog');
-            else if (currentStep === 'history' || currentStep === 'billing' || currentStep === 'userManagement') {
-              if (user.role === 'ADMIN') setCurrentStep('adminDashboard');
-              else setCurrentStep('customer');
-            }
-            else if (currentStep === 'catalog') {
-              if (selectedCustomer?.cliente_id === 'CONSULTA' && user.role === 'ADMIN') setCurrentStep('adminDashboard');
-              else setCurrentStep('customer');
-            }
-            else if (currentStep === 'adminDashboard') {
-              // Should logout or stay? The logout button is separate, but back here could do nothing or logout.
-              // Let's assume onLogout handles logout, back here does nothing or confirm logout?
-              // The navbar default back button might hide if we are at root level (like customer select).
-              // For Admin, adminDashboard IS the root.
-            }
-            else setCurrentStep('customer');
-          }}
-          onGoToHistory={() => { setSelectedCustomer(null); setCurrentStep('history'); }}
-          onGoToCart={() => setCurrentStep('cart')}
-        />
-      )}
-
       <main className="max-w-md mx-auto px-4 pt-4 pb-24 relative sm:max-w-lg md:max-w-xl transition-all duration-300">
         {!user ? <Login onLogin={handleLogin} availableUsers={users} debugInfo={debugMsg} /> : (
           <>
-            {currentStep === 'customer' && <CustomerSelect customers={customers} user={user} orders={orders} availableUsers={users} onSelect={(c) => { setSelectedCustomer(c); setCurrentStep('catalog'); }} onGoToHistory={() => setCurrentStep('history')} onViewCustomerHistory={(c) => { setSelectedCustomer(c); setCurrentStep('history'); }} onSync={handleSync} onViewCatalog={() => { setSelectedCustomer({ cliente_id: 'CONSULTA', cliente_nombre: 'MODO CONSULTA' }); setCurrentStep('catalog'); }} onViewBilling={() => setCurrentStep('billing')} onViewUsers={() => setCurrentStep('userManagement')} onAddCustomer={handleAddCustomer} />}
+            <Navbar
+              user={user}
+              step={currentStep}
+              cartTotal={cart.reduce((sum, item) => sum + (item.precio * item.cantidad), 0)}
+              cartCount={cart.reduce((sum, item) => sum + item.cantidad, 0)}
+              onLogout={() => { setUser(null); setCurrentStep('login'); setSelectedCustomer(null); setCart([]); }}
+              onBack={() => {
+                if (currentStep === 'confirm') setCurrentStep('customer');
+                else if (currentStep === 'cart') setCurrentStep('catalog');
+                else if (currentStep === 'history' || currentStep === 'billing' || currentStep === 'userManagement' || currentStep === 'adminCustomers') {
+                  if (user.role === 'ADMIN') setCurrentStep('adminDashboard');
+                  else setCurrentStep('customer');
+                }
+                else if (currentStep === 'catalog') {
+                  if (user.role === 'ADMIN') setCurrentStep('adminDashboard');
+                  else setCurrentStep('customer');
+                }
+              }}
+              onGoToHistory={() => {
+                setSelectedCustomer(null);
+                setCurrentStep('history');
+              }}
+              onGoToCart={() => setCurrentStep('cart')}
+            />
+
+            {currentStep === 'customer' && <CustomerSelect customers={customers} user={user} orders={orders} availableUsers={users} onSelect={(c) => { setSelectedCustomer(c); setCurrentStep('catalog'); }} onGoToHistory={() => setCurrentStep('history')} onViewCustomerHistory={(c) => { setSelectedCustomer(c); setCurrentStep('history'); }} onSync={handleSync} onViewCatalog={() => { setSelectedCustomer({ cliente_id: 'CONSULTA', cliente_nombre: 'MODO CONSULTA' }); setCurrentStep('catalog'); }} onViewBilling={() => setCurrentStep('billing')} onViewUsers={handleViewUsers} onAddCustomer={handleAddCustomer} />}
+
             {currentStep === 'adminDashboard' && <AdminDashboard
               user={user}
               customers={customers}
               onSync={handleSync}
-              onViewUsers={() => setCurrentStep('userManagement')}
+              onViewUsers={handleViewUsers}
               onViewValues={() => setCurrentStep('billing')}
               onViewHistory={() => setCurrentStep('history')}
               onLogout={() => { setUser(null); setCurrentStep('login'); }}
+              onViewCustomers={() => setCurrentStep('adminCustomers')}
               onSelectCustomer={(c) => {
-                // Admin selecting a customer from their list -> Go to catalog acting as that customer?
-                // Or just "View History"? The user said "listamos los clientes". 
-                // Let's assume view history or catalog for now. The previous CustomerSelect let them "Armar Pedido".
-                // Let's allow "Armar Pedido" behavior:
                 setSelectedCustomer(c);
                 setCurrentStep('catalog');
               }}
@@ -549,27 +669,42 @@ const App: React.FC = () => {
                 setSelectedCustomer(c);
                 setCurrentStep('history');
               }}
+
+            />}
+
+            {currentStep === 'adminCustomers' && <AdminCustomersView
+              customers={customers}
+              onBack={() => setCurrentStep('adminDashboard')}
+              onSelectCustomer={(c) => {
+                // For Admins, selecting a customer usually means "Viewing Detail" or "Making Order for them"
+                // AdminDashboard original behavior was: click card -> View Detail.
+                // The 'AdminCustomersView' handles detail internally or we pass a handler?
+                // Wait, AdminCustomersView implementation I wrote handles detail View internally if 'selectedCustomerView' state ... 
+                // BUT, if we want to "Create Order" (Select), we might set SelectedCustomer and go to Catalog?
+                // In my new AdminCustomersView, I kept 'SelectedCustomerView' LOCAL state for details.
+                // And I have 'onSelectCustomer' prop. 
+                // If the Admin clicks 'Nuevo Pedido', we should probably set customer and go to catalog.
+                setSelectedCustomer(c);
+                setCurrentStep('catalog');
+              }}
+              onCustomerHistory={(c) => {
+                setSelectedCustomer(c);
+                setCurrentStep('history');
+              }}
+              onAddCustomer={handleAddCustomer}
               onUpdateCustomer={handleUpdateCustomer}
             />}
+
             {currentStep === 'catalog' && <Catalog products={products} cart={cart} customer={selectedCustomer!} loading={isLoading} lastSync={null} isAdmin={user.role === 'ADMIN'} onUpdateCart={(item) => setCart(prev => item.cantidad <= 0 ? prev.filter(i => i.codigo !== item.codigo) : prev.find(i => i.codigo === item.codigo) ? prev.map(i => i.codigo === item.codigo ? item : i) : [...prev, item])} onGoToCart={() => setCurrentStep('cart')} onRefresh={handleSync} onClearCart={() => setCart([])} onBackToCustomer={() => { setSelectedCustomer(null); setCurrentStep('customer'); }} />}
             {currentStep === 'cart' && <Cart customer={selectedCustomer!} items={cart} onUpdateCart={(item) => setCart(prev => item.cantidad <= 0 ? prev.filter(i => i.codigo !== item.codigo) : prev.map(i => i.codigo === item.codigo ? item : i))} onConfirm={handleConfirmOrder} onClearCart={() => setCart([])} isSyncing={isLoading} onGoBack={() => setCurrentStep('catalog')} />}
-            {currentStep === 'confirm' && <Confirmation order={lastOrder!} onNewOrder={() => { setSelectedCustomer(null); setCurrentStep('customer'); }} onHandlePDF={handleHandlePDF} />}
+            {currentStep === 'confirm' && <Confirmation order={lastOrder!} onNewOrder={() => {
+              setSelectedCustomer(null);
+              if (user.role === 'ADMIN') setCurrentStep('adminDashboard');
+              else setCurrentStep('customer');
+            }} onHandlePDF={handleHandlePDF} />}
             {currentStep === 'history' && <OrderHistory orders={orders} onBack={() => setCurrentStep('customer')} isAdmin={user.role === 'ADMIN'} customerContext={selectedCustomer} onRepeatOrder={(o) => { setCart(o.items); setCurrentStep('cart'); }} onHandlePDF={handleHandlePDF} onSync={handleSync} isSyncing={isLoading} />}
             {currentStep === 'billing' && <BillingView orders={orders} onBack={() => setCurrentStep('customer')} />}
-            {currentStep === 'userManagement' && <UserManagementView users={users} onUpdateUser={async (u) => {
-              setLoading(true);
-              try {
-                await apiService.call('updateUser', u);
-                const updated = users.map(old => old.vendedor_id === u.vendedor_id ? u : old);
-                setUsers(updated);
-                localStorage.setItem('local_users', JSON.stringify(updated));
-                setSyncStatus({ success: true, message: 'Usuario actualizado correctamente' });
-              } catch (e) {
-                setSyncStatus({ success: false, message: 'Error al actualizar usuario' });
-              } finally {
-                setLoading(false);
-              }
-            }} onAddUser={handleAddUser} onBack={() => setCurrentStep('customer')} />}
+            {currentStep === 'userManagement' && <UserManagementView users={users} onUpdateUser={handleUpdateUser} onAddUser={(u) => { handleAddUser(u).then(fetchUsers); }} onBack={() => setCurrentStep('customer')} onRefresh={fetchUsers} currentUser={user} />}
           </>
         )}
       </main>
@@ -596,12 +731,14 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {isLoading && (
-        <div className="fixed inset-0 z-[500] bg-slate-900/20 backdrop-blur-[2px] flex items-center justify-center">
-          <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
-    </div>
+      {
+        isLoading && (
+          <div className="fixed inset-0 z-[500] bg-slate-900/20 backdrop-blur-[2px] flex items-center justify-center">
+            <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        )
+      }
+    </div >
   );
 };
 

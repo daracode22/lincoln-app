@@ -8,9 +8,11 @@ interface UserManagementViewProps {
   onUpdateUser: (updatedUser: User) => void;
   onAddUser: (newUser: User) => void;
   onBack: () => void;
+  onRefresh: () => void; // New prop
+  currentUser: User;     // To show debug info
 }
 
-const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdateUser, onAddUser, onBack }) => {
+const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdateUser, onAddUser, onBack, onRefresh, currentUser }) => {
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [showPinModal, setShowPinModal] = React.useState<User | null>(null);
   const [newName, setNewName] = React.useState('');
@@ -50,8 +52,7 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
     <div className="animate-in pb-20">
       <div className="flex items-center justify-between mb-8 px-1">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight leading-none mb-2">Equipo</h2>
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gestión de Accesos</p>
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight leading-none">Equipo</h2>
         </div>
         <button
           onClick={() => setShowAddModal(true)}
@@ -61,55 +62,69 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
         </button>
       </div>
 
-      <div className="space-y-4">
-        {users.sort((a, b) => (b.role === 'ADMIN' ? 1 : 0) - (a.role === 'ADMIN' ? 1 : 0)).map((user) => (
-          <div key={user.nombre} className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm flex items-center justify-between animate-in">
-            <div className="flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-full flex items-center justify-center text-sm font-black ${user.activo ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-400'
-                }`}>
-                {user.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-              </div>
-              <div>
-                <p className="font-black text-slate-900 leading-none mb-1.5">{user.nombre}</p>
-                {user.telefono && (
-                  <p className="text-[10px] font-bold text-slate-400 mb-1.5">{user.telefono}</p>
-                )}
-                <div className="flex items-center gap-2">
-                  <span className={`w-1.5 h-1.5 rounded-full ${user.activo ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
-                  <span className={`text-[10px] font-black uppercase tracking-widest ${user.activo ? 'text-emerald-600' : 'text-red-500'}`}>
-                    {user.activo ? 'Activo' : 'Bloqueado'}
-                  </span>
+      {users.length === 0 ? (
+        <div className="text-center py-12 bg-slate-100 rounded-[2.5rem] border border-slate-200 border-dashed">
+          <p className="text-sm font-bold text-slate-400 mb-2">No se encontraron usuarios.</p>
+          <button onClick={onRefresh} className="px-4 py-2 bg-white text-indigo-600 rounded-full text-xs font-black shadow-sm border border-slate-200">Probar Cargar Nuevamente</button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {users.sort((a, b) => (b.role === 'ADMIN' ? 1 : 0) - (a.role === 'ADMIN' ? 1 : 0)).map((user) => (
+            <div key={user.nombre} className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm flex items-center justify-between animate-in">
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center text-sm font-black ${user.activo ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-400'
+                  }`}>
+                  {user.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <p className="font-black text-slate-900 leading-none mb-1.5">{user.nombre}</p>
+                  {user.telefono && (
+                    <p className="text-[10px] font-bold text-slate-400 mb-1.5">{user.telefono}</p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <span className={`w-1.5 h-1.5 rounded-full ${user.activo ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
+                    <span className={`text-[10px] font-black uppercase tracking-widest ${user.activo ? 'text-emerald-600' : 'text-red-500'}`}>
+                      {user.activo ? 'Activo' : 'Bloqueado'}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowPinModal(user)}
-                className="w-10 h-10 flex items-center justify-center bg-slate-50 text-slate-400 rounded-full border border-slate-100 active:bg-indigo-600 active:text-white active:scale-95 transition-all shadow-sm"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-              </button>
-              <button
-                disabled={user.role === 'ADMIN'}
-                onClick={() => onUpdateUser({ ...user, activo: !user.activo })}
-                className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all active:scale-95 shadow-sm 
-                  ${user.role === 'ADMIN' ? 'opacity-30 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400' :
-                    user.activo ? 'bg-red-50 text-red-500 border-red-100' : 'bg-emerald-50 text-emerald-500 border-emerald-100'
-                  }`}
-              >
-                {user.role === 'ADMIN' ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-                ) : user.activo ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 9h6v6H9z" /></svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3 19 12 5 21V3Z" /></svg>
-                )}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowPinModal(user)}
+                  className="px-4 py-2 flex items-center gap-2 bg-slate-50 text-slate-500 rounded-xl border border-slate-200 font-bold text-[10px] uppercase tracking-wider hover:bg-slate-100 hover:text-indigo-600 transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                  Clave
+                </button>
+                <button
+                  disabled={user.role === 'ADMIN'}
+                  onClick={() => onUpdateUser({ ...user, activo: !user.activo })}
+                  className={`px-4 py-2 flex items-center gap-2 rounded-xl border font-bold text-[10px] uppercase tracking-wider transition-all 
+                  ${user.role === 'ADMIN' ? 'opacity-30 cursor-not-allowed bg-slate-50 border-slate-200 text-slate-400' :
+                      user.activo ? 'bg-red-50 text-red-600 border-red-100 hover:bg-red-100' : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100'
+                    }`}
+                >
+                  {user.role === 'ADMIN' ? (
+                    <span>Admin</span>
+                  ) : user.activo ? (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                      Bloquear
+                    </>
+                  ) : (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+                      Activar
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {showAddModal && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-sm animate-in">
@@ -176,15 +191,15 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({ users, onUpdate
             <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-indigo-100">
               <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
             </div>
-            <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Cambiar Contraseña</h3>
+            <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Cambiar contraseña</h3>
             <p className="text-slate-500 text-sm font-medium mb-8">Asignar nueva clave para <br /><strong className="text-slate-900">{showPinModal.nombre}</strong></p>
             <input
               autoFocus
               type="text"
               value={newPin}
               onChange={e => setNewPin(e.target.value)}
-              className="w-full p-5 bg-slate-50 border border-slate-100 rounded-full focus:ring-4 focus:ring-indigo-50 outline-none font-bold text-center text-xl mb-8"
-              placeholder="Nueva Contraseña"
+              className="w-full p-5 bg-slate-50 border border-slate-100 rounded-full focus:ring-4 focus:ring-indigo-50 outline-none font-medium text-center text-xl mb-8 placeholder:font-normal placeholder:text-slate-400"
+              placeholder="Nueva contraseña"
             />
             <div className="flex flex-col gap-3">
               <button className="w-full bg-slate-900 text-white py-5 rounded-full font-black text-[11px] uppercase tracking-[0.2em] active:scale-95 transition-all shadow-lg">ACTUALIZAR CONTRASEÑA</button>

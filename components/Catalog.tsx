@@ -99,94 +99,96 @@ const Catalog: React.FC<CatalogProps> = ({ products, cart, customer, loading, la
         {filtered.map((product, index) => {
           const qty = cart.find(c => c.codigo === product.codigo)?.cantidad || 0;
           return (
-            <div key={`${product.codigo}-${index}`} className={`bg-white p-3 pr-2 rounded-2xl transition-all duration-300 flex gap-3 border ${qty > 0 ? 'border-indigo-600 ring-4 ring-indigo-50 shadow-xl' : 'border-slate-100 shadow-sm'}`}>
+            <div key={`${product.codigo}-${index}`} className={`relative transition-all duration-300 flex flex-col p-3 rounded-2xl ${qty > 0 ? 'bg-white ring-2 ring-brand-500 shadow-xl shadow-brand-500/10 z-10 scale-[1.01]' : 'card-premium hover:scale-[1.005]'}`}>
 
-              <div className="flex-1 min-w-0 py-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="bg-slate-100 text-slate-500 text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
-                    {product.marca}
-                  </div>
-                  <span className="text-xs font-black text-slate-400">
-                    #{product.codigo}
-                  </span>
+              {/* Header: Marca & Code */}
+              <div className="flex justify-between items-center mb-1">
+                <div className="bg-slate-100/80 backdrop-blur-sm text-slate-500 text-[8px] font-black px-1.5 py-0.5 rounded-lg uppercase tracking-wider border border-slate-200/50">
+                  {product.marca}
                 </div>
-                <h3 className="font-bold text-slate-900 text-sm leading-tight pr-1 mb-2">{product.denominacion}</h3>
-                {editingPrice === product.codigo ? (
-                  <div className="flex items-center gap-1 mb-1">
-                    <span className="text-xs font-bold text-slate-400">$</span>
-                    <input
-                      type="number"
-                      autoFocus
-                      className="w-20 bg-emerald-50 text-emerald-700 font-bold text-lg rounded px-1 -ml-1 border border-emerald-200 outline-none focus:ring-2 focus:ring-emerald-500/20"
-                      // Default to effective price but handle defaultValue carefully (key is nice but component remounts anyway)
-                      defaultValue={customPrices[product.codigo] || product.precio}
-                      onFocus={(e) => e.target.select()}
-                      // Save on Blur (clicking away)
-                      onBlur={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (!isNaN(val) && val >= 0) {
-                          setCustomPrices(prev => ({ ...prev, [product.codigo]: val }));
-                          if (cart.find(c => c.codigo === product.codigo)) {
-                            onUpdateCart({ ...product, precio: val, cantidad: qty });
-                          }
-                        }
-                        setEditingPrice(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.currentTarget.blur(); // Trigger blur to save
-                        }
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <p className="text-xl font-black text-emerald-600 tracking-tighter leading-none inline-flex items-baseline gap-0.5 group-hover:text-emerald-700">
-                    <span className="text-xs font-bold opacity-60">$</span>
-                    {
-                      // CHECK IF CART HAS CUSTOM PRICE, ELSE PRODUCT PRICE
-                      // CHECK IF CART HAS CUSTOM PRICE, ELSE CHECK LOCAL CUSTOM PRICE, ELSE PRODUCT PRICE
-                      (cart.find(c => c.codigo === product.codigo)?.precio || customPrices[product.codigo] || product.precio).toLocaleString('es-AR')
-                    }
-                    <button
-                      onClick={() => setEditingPrice(product.codigo)}
-                      className="ml-1 text-slate-400 hover:text-indigo-600 transition-colors p-1"
-                      title="Editar precio"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
-                    </button>
-                    {customPrices[product.codigo] !== undefined && (
-                      <span className="text-[9px] bg-red-100 text-red-700 px-1 rounded ml-1 font-bold">MOD</span>
-                    )}
-                  </p>
-                )}
+                <div className="bg-slate-100 text-slate-400 text-[9px] font-black px-1.5 py-0.5 rounded-md border border-slate-200/50">
+                  #{product.codigo}
+                </div>
               </div>
 
-              <div className="flex flex-col items-center justify-center bg-slate-50 rounded-xl p-1 border border-slate-100 shrink-0 w-11">
-                <button
-                  onClick={() => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: qty + 1 })}
-                  className="w-9 h-9 flex items-center justify-center bg-white text-indigo-600 rounded-lg shadow-sm border border-slate-200 active:scale-90 active:bg-indigo-600 active:text-white transition-all z-10"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
+              {/* Body: Title & Actions */}
+              <div className="flex gap-2 items-end">
+                <div className="flex-1 min-w-0">
+                  {/* Tighter title, less bottom margin */}
+                  <h3 className="font-bold text-slate-800 text-[13px] leading-tight mb-1 line-clamp-2 min-h-[2.2em] -mt-0.5">{product.denominacion}</h3>
 
-                <div className="h-8 flex items-center justify-center relative">
+                  {/* Price Block */}
+                  {editingPrice === product.codigo ? (
+                    <div className="flex items-center gap-1 h-7 animate-in fade-in slide-in-from-left-2">
+                      <span className="text-[10px] font-bold text-slate-400">$</span>
+                      <input
+                        type="number"
+                        autoFocus
+                        className="w-20 bg-brand-50 text-brand-700 font-bold text-lg rounded-lg px-1.5 -ml-1 border border-brand-200 outline-none focus:ring-4 focus:ring-brand-500/20"
+                        defaultValue={customPrices[product.codigo] || product.precio}
+                        onFocus={(e) => e.target.select()}
+                        onBlur={(e) => {
+                          const val = parseFloat(e.target.value);
+                          if (!isNaN(val) && val >= 0) {
+                            setCustomPrices(prev => ({ ...prev, [product.codigo]: val }));
+                            if (cart.find(c => c.codigo === product.codigo)) {
+                              onUpdateCart({ ...product, precio: val, cantidad: qty });
+                            }
+                          }
+                          setEditingPrice(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur();
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1 group cursor-pointer active:scale-95 transition-transform origin-left" onClick={() => setEditingPrice(product.codigo)} title="Editar Precio">
+                      <div className="flex items-baseline">
+                        <span className="text-[10px] font-bold text-slate-400 mr-0.5">$</span>
+                        <span className={`text-xl font-black tracking-tighter leading-none ${qty > 0 ? 'text-brand-600' : 'text-slate-900'}`}>
+                          {(cart.find(c => c.codigo === product.codigo)?.precio || customPrices[product.codigo] || product.precio).toLocaleString('es-AR')}
+                        </span>
+                      </div>
+
+                      {/* Explicit Edit Icon - Always Visible but subtle, darker on hover */}
+                      <div className="bg-slate-100 p-1 rounded-full text-slate-400 group-hover:text-brand-500 group-hover:bg-brand-50 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
+                      </div>
+
+                      {customPrices[product.codigo] !== undefined && (
+                        <span className="text-[7px] bg-amber-100 text-amber-700 px-1 py-0.5 rounded font-bold uppercase tracking-wide ml-1">MOD</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Stepper Actions - Tighter */}
+                <div className="flex flex-col gap-0.5 items-center bg-slate-50/50 p-0.5 rounded-xl border border-slate-100 shrink-0">
+                  <button
+                    onClick={() => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: qty + 1 })}
+                    className="w-8 h-8 flex items-center justify-center bg-white text-brand-600 rounded-lg shadow-sm border border-slate-200 active:scale-90 active:bg-brand-600 active:text-white transition-all hover:border-brand-300"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                  </button>
+
                   <input
                     type="number"
                     inputMode="numeric"
-                    className={`w-full text-center text-lg font-black focus:outline-none p-0 rounded-md transition-all ${qty > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-white text-slate-800 border-2 border-slate-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100'}`}
+                    className={`w-8 h-6 text-center text-base font-black focus:outline-none p-0 bg-transparent ${qty > 0 ? 'text-brand-600' : 'text-slate-300'}`}
                     value={qty === 0 ? "" : qty}
                     placeholder="0"
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: parseInt(e.target.value) || 0 })}
                   />
-                </div>
 
-                <button
-                  onClick={() => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: Math.max(0, qty - 1) })}
-                  className={`w-9 h-9 flex items-center justify-center rounded-lg transition-all active:scale-90 ${qty > 0 ? 'bg-white text-indigo-600 shadow-sm border border-slate-200' : 'text-slate-300'}`}
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14" /></svg>
-                </button>
+                  <button
+                    onClick={() => onUpdateCart({ ...product, precio: customPrices[product.codigo] || product.precio, cantidad: Math.max(0, qty - 1) })}
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all active:scale-90 ${qty > 0 ? 'bg-white text-slate-600 shadow-sm border border-slate-200 hover:text-red-500' : 'text-slate-300'}`}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14" /></svg>
+                  </button>
+                </div>
               </div>
             </div>
           );

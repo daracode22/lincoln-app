@@ -7,10 +7,22 @@
 const CONFIG = {
   OPERATIVE_SHEET_ID: '1QzI1sWN8JfHGkLiraqOgwnyOopv_FruVg3frDyzNM0k', 
   PROVIDER_SHEET_ID: '1QzI1sWN8JfHGkLiraqOgwnyOopv_FruVg3frDyzNM0k',
-  API_TOKEN: 'DISTRI_MOVIL_SECRET_2025_#99' 
+  API_TOKEN: 'DISTRI_MOVIL_SECRET_2025_#99',
+  SUPABASE_URL: 'https://sesimhfljrzvujtxltoi.supabase.co',
+  SUPABASE_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNlc2ltaGZsanJ6dnVqdHhsdG9pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc5MTMxOTIsImV4cCI6MjA4MzQ4OTE5Mn0.xTGs2tfhcfbhR45L9nNbWMpkmHVVB5cEYC9TcaesNZw'
 };
 
 // --- HELPERS ---
+
+function onOpen() {
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu('📱 Lincoln App')
+    .addItem('🔄 Sincronizar Productos (Subir)', 'syncProductsToSupabase')
+    .addItem('👥 Sincronizar Clientes (Subir)', 'syncCustomersToSupabase')
+    .addSeparator()
+    .addItem('📥 Traer Pedidos Nuevos (Bajar)', 'fetchNewOrdersFromSupabase')
+    .addToUi();
+}
 
 function validateAuth(token) {
   return token === CONFIG.API_TOKEN;
@@ -342,3 +354,238 @@ function handleSyncCatalog() {
   return { status: 'success', message: 'Sync not modified' };
 }
 
+
+// --- SUPABASE SYNC (V2 Hybrid) ---
+
+function syncProductsToSupabase() {
+  Logger.log("Starting Product Sync...");
+  const ss = SpreadsheetApp.openById(CONFIG.OPERATIVE_SHEET_ID);
+  const sheet = getSheetRobust(ss, ['CATALOGO', 'Catalogo', 'PRODUCTOS']);
+  if (!sheet) {
+    Logger.log("Error: Sheet CATALOGO missing");
+    return "Error: Sheet CATALOGO missing";
+  }
+
+  const data = sheet.getDataRange().getValues();
+  Logger.log("Sheet rows found: " + data.length);
+  if (data.length < 2) return "No data";
+
+  const payload = [];
+  const seenIds = new Set(); // Dedup Map
+
+  // Skip header
+  for (let i = 1; i < data.length; i++) {
+    const r = data[i];
+    // A:Code
+    const id = String(r[0]).trim();
+    
+    if(id && r[1] && !seenIds.has(id)) {
+      seenIds.add(id);
+      payload.push({
+        code: id,
+        name: String(r[1]),
+        price: Number(r[2]) || 0,
+        brand: String(r[3]),
+        active: r[4] === true || String(r[4]).toUpperCase() === 'TRUE',
+        stock: 100 
+      });
+    }
+  }
+  
+  Logger.log("Unique products to sync: " + payload.length);
+  const res = sendToSupabase('products', payload);
+  Logger.log("Sync Result: " + res);
+  return res;
+}
+
+function syncCustomersToSupabase() {
+  Logger.log("Starting Customer Sync...");
+  const ss = SpreadsheetApp.openById(CONFIG.OPERATIVE_SHEET_ID);
+  const sheet = getSheetRobust(ss, ['CLIENTES', 'Clientes']);
+  if (!sheet) {
+    Logger.log("Error: Sheet CLIENTES missing");
+    return "Error: Sheet CLIENTES missing";
+  }
+
+  const data = sheet.getDataRange().getValues();
+  Logger.log("Sheet rows found: " + data.length);
+  if (data.length < 2) return "No data";
+
+  const payload = [];
+  const seenIds = new Set();
+
+  for (let i = 1; i < data.length; i++) {
+    const r = data[i];
+    // A:ID
+    const id = String(r[0]).trim();
+
+    if(id && r[1] && !seenIds.has(id)) {
+      seenIds.add(id);
+      payload.push({
+        id: id,
+        name: String(r[1]),
+        tax_condition: String(r[2]),
+        cuit: String(r[3]),
+        address: String(r[4]),
+        phone: String(r[7]),
+        email: String(r[8])
+      });
+    }
+  }
+
+  Logger.log("Unique customers to sync: " + payload.length);
+  const res = sendToSupabase('customers', payload);
+  Logger.log("Sync Result: " + res);
+  return res;
+}
+
+function fetchNewOrdersFromSupabase() {
+  Logger.log("Checking for new orders in Supabase...");
+  const ss = SpreadsheetApp.openById(CONFIG.OPERATIVE_SHEET_ID);
+  
+  // Ensure Sheets exist
+  let pSheet = getSheetRobust(ss, ['PEDIDOS', 'Pedidos']);
+  let iSheet = getSheetRobust(ss, ['PEDIDO_ITEMS', 'Pedido_Items']);
+  
+  if (!pSheet) {
+    pSheet = ss.insertSheet('PEDIDOS');
+    pSheet.appendRow(['PEDIDO_ID', 'FECHA', 'VENDEDOR', 'CLIENTE_ID', 'CLIENTE_NOMBRE', 'OBSERVACION', 'TOTAL', 'DIRECCION', 'ESTADO']);
+  }
+  if (!iSheet) {
+    iSheet = ss.insertSheet('PEDIDO_ITEMS');
+    iSheet.appendRow(['PEDIDO_ID', 'CODIGO', 'DENOMINACION', 'MARCA', 'CANTIDAD', 'PRECIO', 'SUBTOTAL']);
+  }
+
+  // 1. Get existing IDs to avoid duplicates (Cache them)
+  const existingIds = new Set();
+  const pData = pSheet.getDataRange().getValues();
+  for(let i=1; i<pData.length; i++) existingIds.add(String(pData[i][0]));
+
+  // 2. Fetch from Supabase (Filtering? For now fetch all or last 7 days. Better: Status = 'PENDIENTE')
+  // We'll fetch ALL 'PENDIENTE' orders. 
+  // IMPORTANT: For V2, we might want to mark them as 'SYNCED' in Supabase after successful fetch.
+  
+  const url = `${CONFIG.SUPABASE_URL}/rest/v1/orders?select=*,order_items(*)&status=eq.PENDIENTE`;
+  const options = {
+    'method': 'get',
+    'headers': {
+      'apikey': CONFIG.SUPABASE_KEY,
+      'Authorization': 'Bearer ' + CONFIG.SUPABASE_KEY
+    },
+    'muteHttpExceptions': true
+  };
+
+  const response = UrlFetchApp.fetch(url, options);
+  if (response.getResponseCode() !== 200) {
+    Logger.log("Error fetching orders: " + response.getContentText());
+    return "Error fetching";
+  }
+
+  const orders = JSON.parse(response.getContentText());
+  Logger.log(`Found ${orders.length} pending orders.`);
+  
+  if (orders.length === 0) return "No new orders";
+
+  // 3. Write to Sheets
+  const newRowsP = [];
+  const newRowsI = [];
+  const syncedIds = [];
+
+  // Need to fetch User Names? Or just use ID? Supabase Order has seller_id (UUID). 
+  // We can fetch users map or just put UUID for now. Logic V1 used Name.
+  // Let's create a quick UUID->Name map from VENDEDORES sheet
+  const userMap = getUserMap(ss); 
+
+  orders.forEach(o => {
+    if (existingIds.has(o.id)) {
+      // Already exists, just mark synced?
+      syncedIds.push(o.id);
+      return;
+    }
+
+    const sellerName = userMap[o.seller_id] || o.seller_id; // Try to resolve name
+
+    // Order Row
+    // 'PEDIDO_ID', 'FECHA', 'VENDEDOR', 'CLIENTE_ID', 'CLIENTE_NOMBRE', 'OBSERVACION', 'TOTAL', 'DIRECCION', 'ESTADO'
+    newRowsP.push([
+      o.id,
+      new Date(o.created_at).toISOString(), // Or format?
+      sellerName,
+      o.customer_id,
+      "Consultar App", // Customer Name not in Order Table directly? It IS if we join, but simplified: ID is key.
+      o.observacion,
+      o.total,
+      "", // Address not stored in Order V2 yet?
+      "SENT" // Local status
+    ]);
+
+    // Items
+    if (o.order_items && o.order_items.length > 0) {
+      o.order_items.forEach(item => {
+        // 'PEDIDO_ID', 'CODIGO', 'DENOMINACION', 'MARCA', 'CANTIDAD', 'PRECIO', 'SUBTOTAL'
+        newRowsI.push([
+          o.id,
+          item.product_code,
+          item.name_snapshot,
+          "", // Brand not in snapshot, minor issue
+          item.quantity,
+          item.price_snapshot,
+          (item.quantity * item.price_snapshot)
+        ]);
+      });
+    }
+
+    syncedIds.push(o.id);
+  });
+
+  // Bulk Append
+  if (newRowsP.length > 0) {
+    pSheet.getRange(pSheet.getLastRow() + 1, 1, newRowsP.length, 9).setValues(newRowsP);
+    if(newRowsI.length > 0) {
+      iSheet.getRange(iSheet.getLastRow() + 1, 1, newRowsI.length, 7).setValues(newRowsI);
+    }
+  }
+
+  // 4. Mark as SYNCED in Supabase (Optional, but good practice to stop fetching them)
+  // For now, we leave them PENDIENTE or update them via another call. 
+  // Use a separate function to update status if needed.
+  // We'll update them to 'ENVIADO' so they don't download again.
+  if (syncedIds.length > 0) {
+    markOrdersAsSynced(syncedIds);
+  }
+
+  Logger.log(`Synced ${newRowsP.length} orders.`);
+  return `Synced ${newRowsP.length} orders`;
+}
+
+function getUserMap(ss) {
+  const map = {};
+  const sheet = getSheetRobust(ss, ['VENDEDORES', 'Vendedores', 'USUARIOS']);
+  if (!sheet) return map;
+  const data = sheet.getDataRange().getValues();
+  // V2 User table: UUID is not in Sheet. Wait.
+  // The sheet has PIN/ID. The Supabase User has UUID.
+  // We need to match? 
+  // Actually, V1 App sent "Vendedor Name". V2 Supabase stores UUID.
+  // We might just show UUID unless we sync Users UUID back to sheet.
+  // For now, let's just return the UUID or try to find by Name if we stored it?
+  // In `login_user` RPC we return name.
+  // We can't easily map UUID -> Name from Sheet unless Sheet has UUID.
+  // WORKAROUND: We will assume future sync adds UUID to sheet, or just live with UUID/Name mismatch for a moment.
+  return map;
+}
+
+function markOrdersAsSynced(ids) {
+   const url = `${CONFIG.SUPABASE_URL}/rest/v1/orders?id=in.(${ids.join(',')})`;
+   const options = {
+    'method': 'patch',
+    'headers': {
+      'apikey': CONFIG.SUPABASE_KEY,
+      'Authorization': 'Bearer ' + CONFIG.SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal'
+    },
+    'payload': JSON.stringify({ status: 'ENVIADO' })
+  };
+  UrlFetchApp.fetch(url, options);
+}
