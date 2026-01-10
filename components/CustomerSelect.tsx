@@ -282,9 +282,6 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
                 <p className="font-bold text-slate-400 text-sm">No se encontraron clientes</p>
               </div>
             ) : filtered.slice(0, 50).map(c => {
-              const initials = getInitials(c.cliente_nombre);
-              const colorClass = getRandomColor(c.cliente_id);
-
               return <div
                 key={c.cliente_id}
                 className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between shrink-0 active:scale-[0.98] transition-all cursor-pointer hover:border-indigo-200 group relative overflow-hidden"
@@ -295,7 +292,7 @@ const CustomerSelect: React.FC<CustomerSelectProps> = ({
 
                 <div className="flex items-center gap-4 min-w-0 flex-1 relative z-10">
                   <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-xs font-black text-slate-500 shrink-0 border-2 border-slate-100 group-hover:border-indigo-200 group-hover:bg-white group-hover:text-indigo-600 transition-all">
-                    {c.cliente_nombre.substring(0, 2).toUpperCase()}
+                    {c.cliente_id}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-0.5">

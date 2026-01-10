@@ -91,7 +91,7 @@ const AdminCustomersView: React.FC<AdminCustomersViewProps> = ({
         c.cliente_nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.direccion && c.direccion.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (c.cliente_id && c.cliente_id.toString().includes(searchTerm))
-    );
+    ).sort((a, b) => a.cliente_id.localeCompare(b.cliente_id, undefined, { numeric: true }));
 
 
 
@@ -164,6 +164,8 @@ const AdminCustomersView: React.FC<AdminCustomersViewProps> = ({
                                             </div>
                                             <p className="text-[11px] text-slate-400 font-bold truncate flex items-center gap-1 uppercase">
                                                 {c.direccion || 'SIN DIRECCIÓN'}
+                                                {c.localidad && <span className="text-slate-300 mx-1">•</span>}
+                                                {c.localidad}
                                             </p>
                                         </div>
                                     </div>
